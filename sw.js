@@ -7,7 +7,7 @@ self.addEventListener('fetch',e=>{
   const u=new URL(r.url);
   if(!(u.origin===location.origin||u.hostname==='www.gstatic.com'||u.hostname==='fonts.googleapis.com'||u.hostname==='fonts.gstatic.com'))return;
   e.respondWith((async()=>{
-    try{const res=await fetch(r);if(res&&(res.ok||res.type==='opaque')){const c=await caches.open(CACHE);c.put(r,res.clone())}return res}
+    try{const res=await fetch(r,u.origin===location.origin?{cache:'no-cache'}:undefined);if(res&&(res.ok||res.type==='opaque')){const c=await caches.open(CACHE);c.put(r,res.clone())}return res}
     catch(err){const c=await caches.open(CACHE);const hit=await c.match(r,{ignoreSearch:true})||(r.mode==='navigate'?await c.match('index.html')||await c.match('./'):null);if(hit)return hit;throw err}
   })());
 });
