@@ -196,8 +196,10 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgba(8,13,2
   display:flex;justify-content:center;gap:2px;padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 nav.tabs button{flex:1;max-width:150px;min-width:0;border:0;background:none;padding:9px 2px;border-radius:3px;font-weight:600;color:var(--muted);font-size:13px;font-family:var(--f-display);letter-spacing:.04em}
 nav.tabs button[aria-current="page"]{color:var(--acc);background:var(--sunk);box-shadow:inset 0 -2px 0 var(--acc)}
-.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:6;
-  border:0;border-radius:4px;padding:13px 18px;background:var(--acc-d);color:#fff;font-weight:700;font-size:15px;font-family:var(--f-display);letter-spacing:.04em;box-shadow:0 0 24px rgba(46,123,255,.55)}
+.fabs{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;gap:10px;align-items:stretch}
+.fabs[hidden]{display:none}
+.fab{border:0;border-radius:4px;padding:13px 18px;background:var(--acc-d);color:#fff;font-weight:700;font-size:15px;font-family:var(--f-display);letter-spacing:.04em;box-shadow:0 0 24px rgba(46,123,255,.55)}
+.fab.scan{background:#0f2747;border:1px solid var(--acc);color:var(--acc);box-shadow:0 0 18px rgba(46,123,255,.35)}
 
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;
@@ -260,7 +262,8 @@ nav.tabs button[aria-current="page"]{color:var(--acc);background:var(--sunk);box
   <main id="main"></main>
 </div>
 
-<button class="fab" id="fab">+ Eten</button>
+<div class="fabs" id="fabs"><button class="fab scan" id="fabScan" aria-label="Scan product met camera">📷 Scan</button><button class="fab" id="fab">+ Eten</button></div>
+<input type="file" id="scanIn" accept="image/*" capture="environment" hidden>
 
 <nav class="tabs" aria-label="Onderdelen">
   <button data-view="home" aria-current="page">Home</button>
@@ -308,10 +311,7 @@ nav.tabs button[aria-current="page"]{color:var(--acc);background:var(--sunk);box
         <h2>Online zoeken</h2>
         <p class="small muted">Zoek een product in Open Food Facts, een gratis database die door gebruikers wordt gevuld. De waarden kunnen fout zijn: vergelijk ze altijd met de verpakking voordat je opslaat.</p>
         <div class="field"><label for="bcIn">Streepjescode (de cijfers onder de code)</label><input id="bcIn" inputmode="numeric" placeholder="bijv. 8718907012345"></div>
-        <div class="btns"><button class="btn" id="bcGo">Code opzoeken</button><button class="btn ghost" id="bcCam">Camera gebruiken</button></div>
-        <div class="btns"><button class="btn ghost" id="ocrGo">Etiket fotograferen (voedingswaarden lezen)</button></div>
-        <input type="file" id="ocrIn" accept="image/*" capture="environment" hidden>
-        <div id="bcCamBox" hidden style="display:grid;gap:8px"><video id="bcVid" playsinline muted style="width:100%;border-radius:4px;background:#000"></video><button class="btn ghost sm" id="bcStop">Camera uit</button></div>
+        <div class="btns"><button class="btn" id="bcGo">Code opzoeken</button><button class="btn ghost" id="bcCam">📷 Scan met camera</button></div>
         <div class="field"><label for="osQ">Of zoek op naam</label><input id="osQ" type="search" placeholder="bijv. Optimel drinkyoghurt" autocomplete="off"></div>
         <button class="btn ghost" id="osGo">Zoeken</button>
         <div class="hint" id="bcMsg"></div>
@@ -815,7 +815,7 @@ function shortDate(s){const [y,m,d]=s.split('-').map(Number);return new Date(y,m
 function renderMain(force){
   $('dateLabel').textContent=dateLabel(curDate);
   $('datenav').style.visibility=(view==='food'||view==='quests')?'visible':'hidden';
-  $('fab').hidden=!(view==='food'||view==='home')||!ready;
+  $('fabs').hidden=!(view==='food'||view==='home')||!ready;
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view?'page':'false'));
   if(!ready){$('main').innerHTML='<div class="card"><p class="muted">Je gegevens worden geladen…</p></div>';built='';return}
   $('hdrLv').textContent='LV '+levelInfo(totalXP()).L;
@@ -1262,7 +1262,7 @@ function openSheet(meal,tab){
   setMode('tabs');
   if(sheetTab==='search')setTimeout(()=>{const s=$('sq');if(s)s.focus()},50);
 }
-function closeSheet(){stopCam();$('sheet').hidden=true;document.body.style.overflow='';C=null;if(descCtl)descCtl.abort();descImg=null;photoUi()}
+function closeSheet(){$('sheet').hidden=true;document.body.style.overflow='';C=null;if(descCtl)descCtl.abort();descImg=null;photoUi()}
 function setMode(m){
   sheetMode=m;const tabs=m==='tabs';
   $('seg').hidden=!tabs;$('pickHead').hidden=m!=='pick';
@@ -1293,8 +1293,8 @@ function frow(f,g){return `<button data-food="${f.id}"${g?` data-g="${g}"`:''}><
 function mrow(m){const s=sumParts(mealParts(m));return `<button data-${m.recipe?'recipe':'meal'}="${m.id}"><span class="nm"><span class="star">★</span> ${esc(m.name)}</span><span class="m">${nf(s.kcal)} kcal · ${nf(s.p)} g eiwit</span></button>`}
 function renderSearch(q){
   const p=$('pSearch');
-  if(!$('sq')){p.innerHTML=`<div style="display:grid;gap:12px"><input class="search" id="sq" type="search" placeholder="Zoek, bijv. kalkoenfilet of wrap" autocomplete="off" aria-label="Zoek product"><div id="sres"></div></div>`;
-    $('sq').addEventListener('input',e=>renderSearch(e.target.value))}
+  if(!$('sq')){p.innerHTML=`<div style="display:grid;gap:12px"><button class="btn" id="sqScan">📷 Scan streepjescode of etiket</button><input class="search" id="sq" type="search" placeholder="Zoek, bijv. kalkoenfilet of wrap" autocomplete="off" aria-label="Zoek product"><div id="sres"></div></div>`;
+    $('sq').addEventListener('input',e=>renderSearch(e.target.value));$('sqScan').onclick=()=>$('scanIn').click()}
   const nq=norm(q.trim());let h='<div class="flist">';const hidden=new Set((S.profile&&S.profile.hidden)||[]);
   if(!nq){
     if(S.meals.length)h+='<div class="grp">Favoriete maaltijden</div>'+S.meals.map(mrow).join('');
@@ -1593,7 +1593,7 @@ function parseLabelText(text){
   return out;
 }
 async function ocrRun(file){
-  if(ocrBusy)return;ocrBusy=true;const btn=$('ocrGo');btn.disabled=true;
+  if(ocrBusy)return;ocrBusy=true;
   try{
     bcMsg('Tekstherkenning laden (de eerste keer duurt dit even)…');
     await loadScript(OCR_URL);
@@ -1612,10 +1612,9 @@ async function ocrRun(file){
     if(!x.per100)add+=' Ik zag geen "per 100 g/ml" in de tekst: controleer of dit de kolom per 100 is en niet per portie.';
     nt.textContent+=add;nt.className='note warn';
   }catch(e){bcMsg('Tekstherkenning is niet gelukt (internet nodig). Voer de waarden in via Handmatig.',true)}
-  finally{ocrBusy=false;btn.disabled=false}
+  finally{ocrBusy=false}
 }
-$('ocrGo').onclick=()=>$('ocrIn').click();
-$('ocrIn').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)ocrRun(f)};
+
 
 
 // ---------- wandelen: GPS meten of km invullen ----------
@@ -1684,6 +1683,69 @@ function walkResume(){
     if(j&&j.on&&j.date===today()&&!WALK&&navigator.geolocation){WALK={...j,last:null,gap:true};walkBegin()}
     else if(j&&!WALK)localStorage.removeItem(walkKey())}catch(_){}
 }
+
+
+// ---------- scannen met één knop: foto maken, streepjescode lezen, anders etiket lezen ----------
+const ZX_URL='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+function eanOk(c){
+  if(!/^\d+$/.test(c)||![8,12,13].includes(c.length))return false;
+  const d=c.split('').map(Number),chk=d.pop();let sum=0;
+  for(let i=d.length-1,w=3;i>=0;i--,w=w===3?1:3)sum+=d[i]*w;
+  return (10-sum%10)%10===chk;
+}
+function scanCanvases(bmp){
+  const out=[];const mx=Math.max(bmp.width,bmp.height);
+  for(const target of [1600,1000,2400]){
+    const sc=Math.min(target/mx,mx<900?3:1);const w=Math.round(bmp.width*sc),h=Math.round(bmp.height*sc);
+    for(const mode of ['plain','contrast','pad']){
+      if(mode==='pad'&&target!==1600)continue;
+      const pad=mode==='pad'?Math.round(Math.max(w,h)*0.12):0;
+      const cv=document.createElement('canvas');cv.width=w+2*pad;cv.height=h+2*pad;const cx=cv.getContext('2d',{willReadFrequently:true});
+      if(pad){cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height)}
+      cx.imageSmoothingEnabled=false;cx.drawImage(bmp,pad,pad,w,h);
+      if(mode==='contrast'){const im=cx.getImageData(0,0,w,h),d=im.data;let lo=255,hi=0;
+        for(let i=0;i<d.length;i+=4){const y=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=y;if(y<lo)lo=y;if(y>hi)hi=y}
+        const span=Math.max(40,hi-lo);for(let i=0;i<d.length;i+=4){const v=Math.max(0,Math.min(255,(d[i]-lo)*255/span));d[i]=d[i+1]=d[i+2]=v}cx.putImageData(im,0,0)}
+      out.push(cv)}
+  }
+  return out;
+}
+async function readBarcode(file){
+  const bmp=await createImageBitmap(file);
+  if('BarcodeDetector' in window){
+    try{const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});const r=await det.detect(bmp);
+      for(const x of r||[]){const c=String(x.rawValue||'');if(eanOk(c))return c}}catch(_){}
+  }
+  await loadScript2(ZX_URL,()=>window.ZXing);
+  const Z=window.ZXing,hints=new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E]);
+  hints.set(Z.DecodeHintType.TRY_HARDER,true);
+  const reader=new Z.MultiFormatReader();reader.setHints(hints);
+  for(const cv of scanCanvases(bmp)){
+    for(const rot of [0,1]){
+      let c2=cv;
+      if(rot){c2=document.createElement('canvas');c2.width=cv.height;c2.height=cv.width;const x=c2.getContext('2d');x.translate(c2.width,0);x.rotate(Math.PI/2);x.drawImage(cv,0,0)}
+      try{const src=new Z.HTMLCanvasElementLuminanceSource(c2);const bb=new Z.BinaryBitmap(new Z.HybridBinarizer(src));
+        const t=reader.decode(bb).getText();if(eanOk(t))return t}catch(_){}
+    }
+  }
+  return null;
+}
+function loadScript2(src,ready){return new Promise((res,rej)=>{if(ready())return res();const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=()=>rej(new Error('script'));document.head.appendChild(sc)})}
+let scanBusy=false;
+async function scanFile(file){
+  if(scanBusy)return;scanBusy=true;
+  try{
+    if($('sheet').hidden)openSheet(undefined,'scan');else{sheetTab='scan';setMode('tabs')}
+    bcMsg('Foto bekijken…');
+    let code=null;try{code=await readBarcode(file)}catch(_){}
+    if(code){$('bcIn').value=code;bcMsg('Streepjescode '+code+' gevonden.');await bcLookup(code);return}
+    bcMsg('Geen streepjescode gezien. Ik probeer het etiket te lezen…');
+    await ocrRun(file);
+  }finally{scanBusy=false}
+}
+$('fabScan').onclick=()=>$('scanIn').click();
+$('scanIn').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)scanFile(f)};
 
 // ---------- toast ----------
 let tt;
@@ -1822,7 +1884,7 @@ function numOrNull(x){if(x==null||x==='')return null;const n=Number(String(x).re
 // ---------- Open Food Facts ----------
 const OFF='https://world.openfoodfacts.org';
 const OFF_FIELDS='code,product_name,product_name_nl,brands,nutriments,serving_quantity,serving_size,quantity';
-let OFFRES=[],pendingBC=null,camStream=null,camStop=false;
+let OFFRES=[],pendingBC=null;
 function offToFood(pr){
   const n=pr&&pr.nutriments;if(!n)return null;const notes=[];
   let k=numOrNull(n['energy-kcal_100g']);
@@ -1877,28 +1939,9 @@ async function osSearch(q){
   bcMsg(`${OFFRES.length} resultaten. Kies er een en controleer de waarden.`);
   $('osRes').innerHTML=OFFRES.map((x,i)=>`<button data-off="${i}"><span class="nm">${esc(x.name)}</span><span class="m">${nf(x.k)} kcal · ${nf(x.p,1)} g eiwit per 100 ${x.unit}</span></button>`).join('');$('osRes').hidden=false;
 }
-function stopCam(){camStop=true;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}const b=$('bcCamBox');if(b)b.hidden=true;const v=$('bcVid');if(v)v.srcObject=null}
-async function startCam(){
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){bcMsg('Camera gebruiken kan hier niet. Typ de cijfers onder de streepjescode.',true);return}
-  stopCam();camStop=false;bcMsg('');
-  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}
-  catch(e){bcMsg('Geen toegang tot de camera. Geef toestemming in je browser, of typ de cijfers onder de streepjescode.',true);return}
-  const v=$('bcVid');v.srcObject=camStream;$('bcCamBox').hidden=false;try{await v.play()}catch(_){}
-  const found=code=>{stopCam();$('bcIn').value=code;bcLookup(code)};
-  try{
-    if('BarcodeDetector' in window){
-      const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});
-      const tick=async()=>{if(camStop)return;try{const r=await det.detect(v);if(r&&r[0]&&r[0].rawValue){found(r[0].rawValue);return}}catch(_){}setTimeout(tick,250)};tick();
-    }else{
-      await new Promise((res,rej)=>{if(window.ZXing)return res();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
-      const rd=new ZXing.BrowserMultiFormatReader();
-      const tick=()=>{if(camStop)return;try{const r=rd.decode(v);if(r&&r.getText){found(r.getText());return}}catch(_){}setTimeout(tick,300)};tick();
-    }
-  }catch(e){stopCam();bcMsg('Scannen lukt niet op dit toestel. Typ de cijfers onder de streepjescode.',true)}
-}
 $('bcGo').onclick=()=>bcLookup($('bcIn').value);
 $('bcIn').addEventListener('keydown',e=>{if(e.key==='Enter')bcLookup($('bcIn').value)});
-$('bcCam').onclick=startCam;$('bcStop').onclick=stopCam;
+$('bcCam').onclick=()=>$('scanIn').click();
 $('osGo').onclick=()=>osSearch($('osQ').value);
 $('osQ').addEventListener('keydown',e=>{if(e.key==='Enter')osSearch($('osQ').value)});
 $('osRes').onclick=e=>{const b=e.target.closest('button[data-off]');if(!b)return;const x=OFFRES[+b.dataset.off];if(x)fillFromFood(x,'Bron: Open Food Facts (ingevuld door gebruikers).')};
