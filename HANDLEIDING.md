@@ -1,4 +1,4 @@
-# Eetlog zelf online zetten (gratis)
+# CutQuest zelf online zetten (gratis)
 
 Je hebt nodig: een Google-account, een GitHub-account en ongeveer 30 minuten. Het liefst achter de computer.
 

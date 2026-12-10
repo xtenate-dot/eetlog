@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="nl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Eetlog</title>
+<title>CutQuest</title>
 <meta name="theme-color" content="#060A13">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Eetlog">
+<meta name="apple-mobile-web-app-title" content="CutQuest">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -248,7 +248,7 @@ nav.tabs button[aria-current="page"]{color:var(--acc);background:var(--sunk);box
 
 <div class="wrap">
   <header class="top">
-    <div class="brand">Eetlog <span class="lv" id="hdrLv">LV 1</span></div>
+    <div class="brand">CutQuest <span class="lv" id="hdrLv">LV 1</span></div>
     <div class="datenav" id="datenav">
       <button id="prevDay" aria-label="Vorige dag">‹</button>
       <div class="d" id="dateLabel">Vandaag</div>
@@ -281,7 +281,7 @@ nav.tabs button[aria-current="page"]{color:var(--acc);background:var(--sunk);box
     <div class="seg" id="seg" role="group" aria-label="Manier van invoeren">
       <button data-tab="search" aria-pressed="true">Zoeken</button>
       <button data-tab="vast" aria-pressed="false">Favoriet</button>
-      <button data-tab="desc" aria-pressed="false" id="tabDesc" hidden>Beschrijf</button>
+      <button data-tab="desc" aria-pressed="false" id="tabDesc">Typen</button>
       <button data-tab="scan" aria-pressed="false" id="tabScan">Online</button>
       <button data-tab="hand" aria-pressed="false">Handmatig</button>
     </div>
@@ -290,7 +290,7 @@ nav.tabs button[aria-current="page"]{color:var(--acc);background:var(--sunk);box
     <div id="pVast" hidden></div>
     <div id="pDesc" hidden>
       <div class="card">
-        <p class="small muted">Typ wat je at, zoals je het tegen iemand zou zeggen, of maak een foto. Claude splitst het op in producten en hoeveelheden uit de lijst. Staat iets niet in de lijst, dan vul je de waarden van het etiket zelf in.</p>
+        <p class="small muted" id="dIntro">Typ wat je at, zoals je het zou zeggen: "3 plakken spek, 2 eieren en 2 sneetjes volkorenbrood". De app kent aantallen, gram en ml, plakken, sneetjes, lepels, blikjes en glazen en zoekt de producten in je lijst. Er wordt niets geschat: wat niet in de lijst staat of geen maat heeft, meldt de app. Op de volgende pagina controleer je alles.</p>
         <div class="field"><label for="dText">Wat heb je gegeten?</label>
           <textarea id="dText" rows="3" placeholder="bijv. 3 plakken spek, 2 eieren en 2 sneetjes volkorenbrood"></textarea></div>
         <div id="dPhotoRow" hidden>
@@ -299,7 +299,7 @@ nav.tabs button[aria-current="page"]{color:var(--acc);background:var(--sunk);box
         </div>
         <div class="hint" id="dMsg"></div>
         <div class="btns"><button class="btn" id="dGo">Uitrekenen</button><button class="btn ghost" id="dStop" hidden>Stoppen</button></div>
-        <p class="hint">Dit telt mee voor je Claude-gebruik. De eerste keer vraagt Claude om toestemming.</p>
+        <p class="hint" id="dFoot" hidden>Dit telt mee voor je Claude-gebruik. De eerste keer vraagt Claude om toestemming.</p>
       </div>
     </div>
     <div id="pScan" hidden>
@@ -308,6 +308,8 @@ nav.tabs button[aria-current="page"]{color:var(--acc);background:var(--sunk);box
         <p class="small muted">Zoek een product in Open Food Facts, een gratis database die door gebruikers wordt gevuld. De waarden kunnen fout zijn: vergelijk ze altijd met de verpakking voordat je opslaat.</p>
         <div class="field"><label for="bcIn">Streepjescode (de cijfers onder de code)</label><input id="bcIn" inputmode="numeric" placeholder="bijv. 8718907012345"></div>
         <div class="btns"><button class="btn" id="bcGo">Code opzoeken</button><button class="btn ghost" id="bcCam">Camera gebruiken</button></div>
+        <div class="btns"><button class="btn ghost" id="ocrGo">Etiket fotograferen (voedingswaarden lezen)</button></div>
+        <input type="file" id="ocrIn" accept="image/*" capture="environment" hidden>
         <div id="bcCamBox" hidden style="display:grid;gap:8px"><video id="bcVid" playsinline muted style="width:100%;border-radius:4px;background:#000"></video><button class="btn ghost sm" id="bcStop">Camera uit</button></div>
         <div class="field"><label for="osQ">Of zoek op naam</label><input id="osQ" type="search" placeholder="bijv. Optimel drinkyoghurt" autocomplete="off"></div>
         <button class="btn ghost" id="osGo">Zoeken</button>
@@ -355,7 +357,7 @@ nav.tabs button[aria-current="page"]{color:var(--acc);background:var(--sunk);box
 <div class="sheet" id="auth" hidden role="dialog" aria-modal="true" aria-labelledby="authTitle">
   <div class="wrap">
     <div class="card sys">
-      <h2 id="authTitle">Eetlog</h2>
+      <h2 id="authTitle">CutQuest</h2>
       <p class="small muted">Log in met je eigen account. Je eten, training en gewicht zijn alleen voor jou zichtbaar. Nog geen account? Vul e-mail en wachtwoord in en kies Account maken.</p>
       <div class="field"><label for="aMail">E-mailadres</label><input id="aMail" type="email" autocomplete="username" inputmode="email"></div>
       <div class="field"><label for="aPw">Wachtwoord (minimaal 6 tekens)</label><input id="aPw" type="password" autocomplete="current-password"></div>
@@ -1306,7 +1308,7 @@ function renderSearch(q){
     let ms=[...S.meals,...RECIPES].filter(m=>hit(m.name)),fs=allFoods().filter(f=>hit(f.name+' '+(f.alias||'')));
     if(!ms.length&&!fs.length&&terms.some(t=>t.length>=5)){terms=terms.map(t=>t.length>=5?t.slice(0,4):t);ms=[...S.meals,...RECIPES].filter(m=>hit(m.name));fs=allFoods().filter(f=>hit(f.name+' '+(f.alias||'')))}
     h+=ms.map(mrow).join('')+fs.map(f=>frow(f)).join('');
-    if(!ms.length&&!fs.length)h+=`<div class="empty">Niet gevonden.${SAMPLE?' Probeer "Beschrijf": daar typ je gewoon wat je at.':''} Of voeg het toe via "Handmatig" met de waarden van het etiket.</div>`;
+    if(!ms.length&&!fs.length)h+=`<div class="empty">Niet gevonden. Probeer het tabblad "Typen". Of voeg het toe via "Handmatig" met de waarden van het etiket.</div>`;
   }
   $('sres').innerHTML=h+'</div>';
 }
@@ -1399,9 +1401,103 @@ function openEntry(date,id){
   openComposer({mode:'entry',parts,title:e.parts?e.name:'',hadTitle:!!e.parts,savedId:e.mealId&&S.meals.some(m=>m.id===e.mealId)?e.mealId:null,entry:{date,id}});
 }
 
+// ---------- typen zonder Claude: vaste regels, geen schattingen ----------
+const NUMW={een:1,'één':1,eentje:1,twee:2,drie:3,vier:4,vijf:5,zes:6,zeven:7,acht:8,negen:9,tien:10,elf:11,twaalf:12,half:.5,halve:.5,anderhalf:1.5,anderhalve:1.5};
+const BASEU={g:1,gr:1,gram:1,grammen:1,kg:1000,kilo:1000,ml:1,l:1000,liter:1000,cl:10,dl:100};
+const CNTU={plak:['plak'],plakje:['plak'],plakken:['plak'],plakjes:['plak'],sneetje:['snee'],sneetjes:['snee'],snee:['snee'],sneden:['snee'],boterham:['snee'],boterhammen:['snee'],
+  eetlepel:['eetlepel'],eetlepels:['eetlepel'],el:['eetlepel'],theelepel:['theelepel'],theelepels:['theelepel'],tl:['theelepel'],
+  glas:['glas'],glazen:['glas'],glaasje:['glas'],blik:['blik'],blikje:['blik'],blikken:['blik'],blikjes:['blik'],kop:['kop'],kopje:['kop'],
+  schaaltje:['schaaltje','bak'],bakje:['schaaltje','bak'],bak:['schaaltje','bak'],schaal:['schaaltje'],handje:['handje'],handjes:['handje'],handvol:['handje'],
+  schep:['schep'],scheppen:['schep'],schepje:['schep'],portie:['portie'],porties:['portie'],stuk:[],stuks:[],stukje:[],stukken:[],stuks:[]};
+const FILL=new Set(['van','de','het','een','wat','beetje','flink','royaal','paar','of','ongeveer','ca','circa','nog','ook','mijn']);
+function stemVars(t){const v=new Set([t]);if(t.length>3){if(t.endsWith('en'))v.add(t.slice(0,-2));if(t.endsWith('s'))v.add(t.slice(0,-1));if(t.endsWith('jes'))v.add(t.slice(0,-3));if(t.endsWith('je'))v.add(t.slice(0,-2))}return [...v]}
+function matchFoods(name,unitPre){
+  const terms=norm(name).split(/[^a-z0-9]+/).filter(t=>t&&!FILL.has(t));if(!terms.length)return [];
+  const q=terms.join(' ');const own=new Set(S.foods.map(f=>f.id));
+  let c=allFoods().map((f,ix)=>{const nn=norm(f.name),hay=nn+' '+norm(f.alias||'');
+    if(!terms.every(t=>stemVars(t).some(v=>hay.includes(v))))return null;
+    let s=0;if(nn===q)s+=100;else if(nn.startsWith(q))s+=50;else if(new RegExp('(^|[^a-z0-9])'+q.replace(/[^a-z0-9 ]/g,'')).test(nn))s+=30;
+    else if(terms.every(t=>stemVars(t).some(v=>nn.includes(v))))s+=20;
+    if(own.has(f.id))s+=5;s-=ix*0.001;return {f,s}}).filter(Boolean);
+  if(unitPre&&unitPre.length){const w=c.filter(x=>x.f.units.some(u=>unitPre.some(p=>norm(u.n).includes(p))));if(w.length)c=w}
+  return c.sort((a,b)=>b.s-a.s).map(x=>x.f);
+}
+function parseQtyTok(tok){
+  tok=norm(tok).replace(',','.');let m;
+  if((m=tok.match(/^(\d+(?:\.\d+)?)$/)))return {n:+m[1]};
+  if((m=tok.match(/^(\d+)\/(\d+)$/))&&+m[2])return {n:+m[1]/+m[2]};
+  if((m=tok.match(/^(\d+(?:\.\d+)?)(g|gr|gram|kg|ml|l|cl|dl|el|tl)$/)))return {n:+m[1],u:m[2]};
+  if((m=tok.match(/^(\d+(?:\.\d+)?)x$/)))return {n:+m[1]};
+  if(NUMW[tok]!=null)return {n:NUMW[tok],word:tok};
+  return null;
+}
+function parseOne(seg){
+  const toks=seg.trim().split(/\s+/).filter(Boolean);let qty=null,bu=null,cu=null,cuw='',halfNext=false;
+  let i=0;
+  if(toks.length){const p=parseQtyTok(toks[0]);if(p){qty=p.n;i=1;if(p.u){if(p.u in BASEU)bu=p.u;else cu=p.u}
+    if(toks[i]&&toks[i].toLowerCase()==='x')i++;
+    if(p.word==='een'||p.word==='één'){const nx=toks[i]&&norm(toks[i]);if(nx==='half'||nx==='halve'){qty=.5;i++}}}}
+  if(qty!=null&&!bu&&!cu&&toks[i]){const w=norm(toks[i]);if(w in BASEU){bu=w;i++}else if(w in CNTU){cu=w;i++}}
+  if(cu&&!(cu in CNTU)&&!(cu==='el'||cu==='tl'))cu=null;
+  const name=toks.slice(i).filter(t=>!FILL.has(norm(t))).join(' ');
+  return {raw:seg.trim(),qty,bu,cu,name,half:qty===.5&&(()=>{const w=norm(toks[0]||'');return w==='half'||w==='halve'||w==='een'})()};
+}
+function localParse(txt){
+  const parts=[],notes=[],bad=[];
+  const whole=norm(txt).trim().replace(/[.!?]+$/,'');
+  const mm=[...S.meals,...RECIPES].find(m=>norm(m.name)===whole);
+  if(mm){const pp=mealParts(mm);return {parts:pp.filter(p=>p.qty>0),notes:['Dit is de maaltijd "'+mm.name+'" uit je lijst.'],bad:[],title:mm.name}}
+  const segs=txt.split(/(?<!\d),|,(?!\d)|[;\n+]|\s+en\s+|\s+plus\s+|\s+met\s+|\s+&\s+/i).map(s=>s.trim()).filter(Boolean);
+  for(const seg of segs){
+    const o=parseOne(seg);
+    if(!o.name){bad.push('"'+o.raw+'": geen product herkend');continue}
+    const pre=o.cu?(CNTU[o.cu]||(o.cu==='el'?['eetlepel']:o.cu==='tl'?['theelepel']:[])):[];
+    const cands=matchFoods(o.name,pre);
+    let food=cands[0]||null,g=null,how='';
+    if(!food){
+      if(o.bu&&o.qty>0){g=o.qty*BASEU[o.bu];food={id:null,name:o.name.charAt(0).toUpperCase()+o.name.slice(1),kcal:0,p:0,c:0,f:0,units:[],needVals:true};parts.push(makePart(food,g));notes.push(o.name+' staat niet in de lijst: vul de waarden van het etiket zelf in.');}
+      else bad.push('"'+o.raw+'": product niet gevonden');
+      continue}
+    const baseL=food.l?'ml':'g';
+    if(o.bu&&o.qty>0){g=o.qty*BASEU[o.bu];how=nf(g)+' '+baseL}
+    else if(o.qty>0){
+      let idx=-1;
+      if(pre.length)idx=food.units.findIndex(u=>pre.some(p=>norm(u.n).includes(p)));
+      if(idx<0&&!pre.length&&o.cu!=null)idx=food.units.length?0:-1;
+      if(idx<0&&!o.cu&&food.units.length)idx=0;
+      let qe=o.qty;
+      if(o.half&&!o.cu){const hi=food.units.findIndex(u=>/halve?\b/.test(norm(u.n)));if(hi>=0){idx=hi;qe=1}}
+      if(idx>=0){g=qe*food.units[idx].g;how=String(qe).replace('.',',')+' × '+food.units[idx].n+' ('+nf(food.units[idx].g)+' '+baseL+')'}
+      else{bad.push('"'+o.raw+'": '+food.name+' heeft geen maat voor "'+(o.cu||'stuk')+'". Geef het in gram of ml');continue}
+    } else {
+      const lg=lastGrams(food);
+      if(lg>0){g=lg;how='zoals de vorige keer: '+nf(lg)+' '+baseL}
+      else if(food.units.length){g=food.units[0].g;how='geen aantal genoemd, 1 × '+food.units[0].n+' aangenomen'}
+      else{bad.push('"'+o.raw+'": geen hoeveelheid genoemd');continue}
+    }
+    if(!(g>0&&g<=5000)){bad.push('"'+o.raw+'": onwaarschijnlijke hoeveelheid');continue}
+    parts.push(makePart(food,g));
+    let n=food.name+': '+how;if(cands.length>1&&norm(cands[0].name)!==norm(o.name))n+=' [ook mogelijk: '+cands.slice(1,3).map(x=>x.name).join(', ')+']';
+    notes.push(n);
+  }
+  return {parts,notes,bad,title:''};
+}
+function localDescribe(){
+  const txt=$('dText').value.trim(),msg=$('dMsg');
+  if(!txt){msg.className='hint err';msg.textContent='Typ eerst wat je hebt gegeten.';return}
+  const r=localParse(txt);
+  if(!r.parts.length){msg.className='hint err';msg.textContent='Niets herkend. '+(r.bad.length?r.bad.join('. ')+'. ':'')+'Probeer bijvoorbeeld "3 plakken spek, 2 eieren" of "200 g kwark".';return}
+  msg.textContent='';
+  let note='Herkend: '+r.notes.join(' · ')+'.';
+  if(r.bad.length)note+=' Niet verwerkt: '+r.bad.join('; ')+'.';
+  note+=' Controleer de hoeveelheden en pas aan met − en +. Er wordt niets geschat: alleen producten uit de lijst en jouw eigen aantallen.';
+  openComposer({parts:r.parts,title:r.title,hadTitle:r.parts.length>1,note});
+}
+
 // beschrijven met Claude: alleen producten uit de lijst, nooit geschatte voedingswaarden
 let descCtl=null;
 async function describe(){
+  if(!SAMPLE){localDescribe();return}
   const txt=$('dText').value.trim(),msg=$('dMsg');
   const img=descImg;
   if(!txt&&!img){msg.className='hint err';msg.textContent='Typ eerst wat je hebt gegeten, of voeg een foto toe.';return}
@@ -1448,6 +1544,77 @@ Wat hij at:
     msg.textContent=sampleErr(c);
   }finally{if(descCtl===ctl)descCtl=null;$('dGo').disabled=false;$('dStop').hidden=true}
 }
+
+
+// ---------- etiket lezen met OCR in de browser (gratis, geen Claude) ----------
+const OCR_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let ocrBusy=false;
+function loadScript(src){return new Promise((res,rej)=>{if(window.Tesseract)return res();const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=()=>rej(new Error('script'));document.head.appendChild(sc)})}
+async function prepImage(file){
+  const bmp=await createImageBitmap(file);const sc=Math.min(1,2000/Math.max(bmp.width,bmp.height));
+  const w=Math.round(bmp.width*sc),h=Math.round(bmp.height*sc);const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const cx=cv.getContext('2d');cx.drawImage(bmp,0,0,w,h);const im=cx.getImageData(0,0,w,h),d=im.data;let lo=255,hi=0;
+  for(let i=0;i<d.length;i+=4){const y=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=d[i+1]=d[i+2]=y;if(y<lo)lo=y;if(y>hi)hi=y}
+  const span=Math.max(40,hi-lo);for(let i=0;i<d.length;i+=4){const v=Math.max(0,Math.min(255,(d[i]-lo)*255/span));d[i]=d[i+1]=d[i+2]=v}
+  cx.putImageData(im,0,0);return cv;
+}
+// OCR leest "g" vaak als 9 en laat decimaalkomma's weg ("8,5 g" wordt "859" of "85g"). Daarom nemen we
+// alleen getallen over die netjes als "getal + g" zijn gelezen, en controleren we ze tegen de kcal.
+// Alles wat twijfelachtig is blijft leeg: dan vul je het zelf in van het etiket.
+function parseLabelText(text){
+  const lines=String(text).toLowerCase().replace(/,/g,'.').split(/\n+/).map(l=>l.trim()).filter(Boolean);
+  const out={k:null,p:null,c:null,f:null,liquid:false,per100:false,notes:[]};
+  const clean=(l,re)=>{const rest=l.replace(re,' ');const m=rest.match(/^\D*?(\d+(?:\.\d+)?)\s*g(?![a-z0-9])/);return m?parseFloat(m[1]):'unclear'};
+  let kcal=null,kj=null;const raw={p:null,c:null,f:null};
+  for(const l of lines){
+    if(/100\s*ml/.test(l))out.liquid=true;
+    if(/100\s*(g|ml)\b/.test(l))out.per100=true;
+    if(/energ/.test(l)){if(kcal==null){const m=l.match(/(\d+(?:\.\d+)?)\s*kcal/);if(m)kcal=parseFloat(m[1])}if(kj==null){const m=l.match(/(\d+(?:\.\d+)?)\s*kj/);if(m)kj=parseFloat(m[1])}}
+    if(/waarvan|of which|saturat|verzadigd|suiker|sugar|zout|salt|vezel|fibre|fiber/.test(l)&&!/koolhydra|carbo/.test(l))continue;
+    if(raw.f==null&&/^\W*(vet|vetten|fat)\b/.test(l))raw.f=clean(l,/^\W*(vetten|vet|fat)\b/);
+    if(raw.c==null&&/(koolhydra|carbohydr)/.test(l))raw.c=clean(l,/^.*?(koolhydraten|koolhydraat|carbohydrates?)/);
+    if(raw.p==null&&/(eiwit|protein)/.test(l))raw.p=clean(l,/^.*?(eiwitten|eiwit|proteins?)/);
+  }
+  if(kcal!=null&&kj!=null&&Math.abs(kj/4.184-kcal)>Math.max(8,kcal*0.06)){out.notes.push('De kJ en kcal die ik las kloppen niet met elkaar, dus ik heb de energie niet overgenomen.');kcal=null;kj=null}
+  if(kcal==null&&kj!=null){kcal=Math.round(kj/4.184);out.notes.push('kcal omgerekend uit kJ.')}
+  if(kcal!=null&&(kcal<0||kcal>900))kcal=null;
+  out.k=kcal;
+  const vals={};let unclear=0;
+  for(const key of ['p','c','f']){const v=raw[key];if(typeof v==='number'&&v>=0&&v<=100)vals[key]=v;else unclear++}
+  if(unclear)out.notes.push('Niet alles was duidelijk te lezen; lege velden vul je zelf in.');
+  const have=Object.keys(vals);
+  if(have.length===3&&kcal!=null){
+    const e=Math.abs(4*vals.p+4*vals.c+9*vals.f-kcal);
+    if(vals.p+vals.c+vals.f>100.5||e>Math.max(15,kcal*0.1)){out.notes.push('Eiwit, koolhydraten en vet klopten niet met de kcal, dus daar is er minstens één verkeerd gelezen. Ze zijn niet overgenomen.')}
+    else{out.p=vals.p;out.c=vals.c;out.f=vals.f}
+  } else for(const key of have){out[key]=vals[key]}
+  if(out.p!=null&&out.c!=null&&out.f!=null)out.derived=true;
+  return out;
+}
+async function ocrRun(file){
+  if(ocrBusy)return;ocrBusy=true;const btn=$('ocrGo');btn.disabled=true;
+  try{
+    bcMsg('Tekstherkenning laden (de eerste keer duurt dit even)…');
+    await loadScript(OCR_URL);
+    const cv=await prepImage(file);
+    bcMsg('Etiket lezen…');
+    const wk=await Tesseract.createWorker('eng',1,{logger:m=>{if(m.status==='recognizing text')bcMsg('Etiket lezen… '+Math.round((m.progress||0)*100)+'%')}});
+    await wk.setParameters({tessedit_pageseg_mode:'6'});const r=await wk.recognize(cv);await wk.terminate();
+    const x=parseLabelText(r&&r.data&&r.data.text||'');
+    if(x.k==null&&x.p==null){bcMsg('Ik kon geen voedingswaarden lezen. Maak de foto recht van boven, met de hele tabel scherp in beeld en goed licht, of voer ze in via Handmatig.',true);return}
+    bcMsg('');
+    const missing=[x.k==null&&'kcal',x.p==null&&'eiwit',x.c==null&&'koolhydraten',x.f==null&&'vet'].filter(Boolean);
+    fillFromFood({code:null,name:'',unit:x.liquid?'ml':'g',k:x.k||0,p:x.p||0,c:x.c,f:x.f,serving:null,notes:x.notes},'Bron: je foto, gelezen met tekstherkenning in je browser. Dit kan cijfers verkeerd lezen'+(x.derived?'; eiwit, koolhydraten en vet kloppen samen met de kcal.':'.'));
+    if(x.k==null)$('oKcal').value='';if(x.p==null)$('oP').value='';
+    const nt=$('oNote');let add=' Vul de naam in.';
+    if(missing.length)add+=' Niet gelezen: '+missing.join(', ')+'. Vul die zelf in.';
+    if(!x.per100)add+=' Ik zag geen "per 100 g/ml" in de tekst: controleer of dit de kolom per 100 is en niet per portie.';
+    nt.textContent+=add;nt.className='note warn';
+  }catch(e){bcMsg('Tekstherkenning is niet gelukt (internet nodig). Voer de waarden in via Handmatig.',true)}
+  finally{ocrBusy=false;btn.disabled=false}
+}
+$('ocrGo').onclick=()=>$('ocrIn').click();
+$('ocrIn').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)ocrRun(f)};
 
 // ---------- toast ----------
 let tt;
@@ -1571,7 +1738,7 @@ function sampleErr(c){return c==='cancelled'?'':c==='not_granted'||c==='sampling
   :c==='images_unavailable'?'Foto’s doorsturen naar Claude kan hier niet.':c==='image_rejected'?'Deze foto kon niet worden gelezen. Kies een JPG of PNG.'
   :'Er ging iets mis met de verbinding. Probeer het opnieuw.'}
 function photoUi(){
-  const on=!!(SAMPLE&&IMGOK);const row=$('dPhotoRow');if(!row)return;row.hidden=!on;
+  const ff=$('dFoot');if(ff)ff.hidden=!SAMPLE;const on=!!(SAMPLE&&IMGOK);const row=$('dPhotoRow');if(!row)return;row.hidden=!on;
   $('dPhotoRm').hidden=!descImg;$('dPhoto').textContent=descImg?'Andere foto':'Foto toevoegen';
   const t=$('dThumb');if(t.dataset.u){URL.revokeObjectURL(t.dataset.u);t.dataset.u=''}
   if(descImg){const u=URL.createObjectURL(descImg);t.dataset.u=u;t.src=u;t.hidden=false}else{t.hidden=true;t.removeAttribute('src')}
@@ -1772,7 +1939,7 @@ async function importData(file){
     if(!confirm(`${ids.length} onderdelen terugzetten? Bestaande gegevens met dezelfde naam (zoals doelen, producten en dagen) worden overschreven.`))return;
     for(const id of ids)put(id,docs[id]);
     setTimeout(()=>{publishFoods()},2500);toast('Back-up teruggezet')}
-  catch(e){toast('Dit bestand is geen geldige Eetlog-back-up')}
+  catch(e){toast('Dit bestand is geen geldige CutQuest-back-up')}
 }
 async function boot(){
   renderMain();assetsKnown=true;
