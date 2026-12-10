@@ -102,6 +102,7 @@ main{display:grid;gap:16px;padding-top:16px}
 
 /* quests */
 .qlist{display:grid}
+.walk{display:grid;gap:8px;padding:0 0 12px 38px}.walk .wl{font-size:13px;color:var(--mut,#8aa0c0)}.walk .wrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.walk input{width:90px}
 .quest{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .qbox{width:30px;height:30px;flex:none;border:1.5px solid var(--line-acc);border-radius:3px;background:transparent;display:grid;place-items:center;color:var(--onacc);font-weight:700;font-size:18px;line-height:1;padding:0}
 .qbox[aria-checked="true"]{background:var(--acc);border-color:var(--acc);box-shadow:0 0 12px rgba(94,200,255,.6)}
@@ -632,14 +633,14 @@ const PLAN={plan:2,sex:'m',age:28,height:180,weight:105,bodyFat:30,startWeight:1
 
 // Daily Quests
 const QUESTS=[
-  {k:'steps',name:'8.000 stappen',xp:20},
+  {k:'steps',name:'10 km lopen',xp:20},
   {k:'cal',name:'Binnen je caloriedoel',xp:30},
   {k:'prot',name:'Eiwitdoel halen',xp:30},
   {k:'train',name:'Training of geplande beweging',xp:40},
   {k:'water',name:'2 liter water',xp:15},
   {k:'sleep',name:'7–9 uur slapen',xp:15},
 ];
-const BONUS=50, STREAK_MIN=4;
+const BONUS=50, STREAK_MIN=4, WALK_GOAL=10;
 const RANKS=[[1,'E'],[5,'D'],[10,'C'],[20,'B'],[35,'A'],[50,'S']];
 
 // Trainingen
@@ -767,7 +768,7 @@ function workoutDates(){const s=new Set();for(const w of Object.values(S.workout
 function questState(date,wd){
   wd=wd||workoutDates();const q=S.quests[date]||{};const t=targets();const list=S.days[date]||[];const tot=sum(list);
   const st={};
-  st.steps={done:!!q.steps};
+  const km=+q.km||0;st.steps={done:!!q.steps||km>=WALK_GOAL,auto:km>=WALK_GOAL,info:km>0?`${nf(km,1)} / ${WALK_GOAL} km${km>=WALK_GOAL?' · gehaald':''}`:'wandeling meten of km invullen'};
   const over=!!(t&&list.length&&tot.kcal>t.kcal);
   st.cal={done:!!q.cal&&!over,blocked:over,info:t?(list.length?`${nf(tot.kcal)} / ${nf(t.kcal)} kcal${over?' · boven je doel':''}`:'nog niets gelogd'):'stel eerst een doel in'};
   const pr=!!(t&&t.prot>0&&tot.p>=t.prot);
@@ -851,11 +852,11 @@ function questPanel(date,compact){
   const qs=questState(date);const max=QUESTS.reduce((a,q)=>a+q.xp,0)+BONUS;
   let h=`<div class="bar"><div class="row"><span>${qs.n} van ${QUESTS.length} voltooid</span><span><b>${qs.xp}</b> <span class="muted">/ ${max} XP</span></span></div><div class="track"><div class="fill k" style="width:${qs.n/QUESTS.length*100}%"></div></div></div><div class="qlist">`;
   for(const q of QUESTS){const s=qs.st[q.k];
-    const dis=(q.k==='cal'&&s.blocked)||(q.k==='prot'&&s.auto)||(q.k==='train'&&s.auto);
+    const dis=(q.k==='cal'&&s.blocked)||(q.k==='prot'&&s.auto)||(q.k==='train'&&s.auto)||(q.k==='steps'&&s.auto);
     h+=`<div class="quest${s.done?' done':''}"><button class="qbox" role="checkbox" aria-checked="${s.done}" aria-label="${esc(q.name)}" data-q="${q.k}"${dis?' disabled':''}>${s.done?'✓':''}</button>
       <div class="qtxt"><span class="nm">${q.name}</span>${s.info?`<span class="in">${s.info}</span>`:''}</div>
       ${q.k==='water'?`<div class="water"><button data-w="-250" aria-label="250 ml minder">−</button><button data-w="250" aria-label="250 ml water erbij">+</button></div>`:''}
-      <span class="qxp">+${q.xp} XP</span></div>`}
+      <span class="qxp">+${q.xp} XP</span></div>${q.k==='steps'?walkBlock(date):''}`}
   h+=`</div><p class="hint">Alle ${QUESTS.length} gehaald geeft +${BONUS} XP bonus. Een dag telt mee voor je streak vanaf ${STREAK_MIN} quests.${compact?'':' Een gemiste dag breekt alleen je streak; je XP en level blijven staan.'}</p>`;
   return h;
 }
@@ -1616,6 +1617,74 @@ async function ocrRun(file){
 $('ocrGo').onclick=()=>$('ocrIn').click();
 $('ocrIn').onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)ocrRun(f)};
 
+
+// ---------- wandelen: GPS meten of km invullen ----------
+let WALK=null,walkWatch=null,wakeLock=null;
+const walkKey=()=>'cq-walk-'+(uid||'x');
+function walkSave(){try{if(WALK)localStorage.setItem(walkKey(),JSON.stringify(WALK));else localStorage.removeItem(walkKey())}catch(_){}}
+function walkText(date){
+  const q=S.quests[date]||{},saved=+q.km||0;
+  if(WALK&&WALK.date===date){
+    const tot=saved+WALK.km;
+    return `Wandeling bezig: ${nf(WALK.km,2)} km · vandaag ${nf(tot,1)} / ${WALK_GOAL} km`+(WALK.acc>40?' · GPS zoekt nog (signaal te zwak)':'')+(WALK.gap?' · even gepauzeerd: de app stond niet op de voorgrond':'');
+  }
+  return saved>0?`Vandaag opgeslagen: ${nf(saved,1)} km`:'Nog niets gemeten.';
+}
+function walkBlock(date){
+  const live=WALK&&WALK.date===date,t=today();
+  let h=`<div class="walk"><div class="wl" id="walkLive">${esc(walkText(date))}</div><div class="wrow">`;
+  if(date===t)h+=live?`<button class="btn sm" data-wstop="1">Stop en opslaan</button>`:`<button class="btn sm" data-wstart="1">Start wandeling</button>`;
+  h+=`<input id="wIn" inputmode="decimal" placeholder="km" aria-label="Kilometers erbij"><button class="btn ghost sm" data-wadd="1">+ km erbij</button>`;
+  if((+(S.quests[date]||{}).km||0)>0)h+=`<button class="btn ghost sm" data-wreset="1">Wissen</button>`;
+  h+=`</div>`;
+  if(date===t&&live)h+=`<div class="wl">Houd het scherm aan en de app open: een webapp kan niet meten als het scherm uit gaat.</div>`;
+  else if(date===t)h+=`<div class="wl">GPS werkt alleen met scherm aan en de app open. Wil je dat niet? Vul de km van je horloge of Gezondheid-app in.</div>`;
+  return h+`</div>`;
+}
+function walkLiveUi(){const e=$('walkLive');if(e&&WALK)e.textContent=walkText(WALK.date)}
+const hav=(a,b)=>{const R=6371000,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lon-a.lon),h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+function walkPos(p){
+  if(!WALK)return;const c=p.coords,acc=c.accuracy||999;WALK.acc=acc;WALK.gap=false;
+  if(acc>40){walkLiveUi();return}
+  const pt={lat:c.latitude,lon:c.longitude,t:p.timestamp||Date.now()};
+  if(WALK.last){
+    const d=hav(WALK.last,pt),dt=(pt.t-WALK.last.t)/1000;
+    if(dt>90){WALK.last=pt;WALK.gap=true}          // te lang geen meting: niet raden wat ertussen gebeurde
+    else if(d<Math.max(4,acc*0.5)){}                 // staat stil of GPS-ruis
+    else if(dt>0&&d/dt>7){WALK.last=pt}              // sneller dan 25 km/u: geen lopen, niet meetellen
+    else{WALK.km+=d/1000;WALK.last=pt}
+  } else WALK.last=pt;
+  walkSave();walkLiveUi();
+}
+function walkErr(e){
+  const m=e&&e.code===1?'Locatie is niet toegestaan. Zet locatie aan voor deze app in de instellingen van je telefoon.':'GPS geeft geen signaal. Probeer buiten, of vul de km zelf in.';
+  toast(m);if(e&&e.code===1)walkStop(true)
+}
+async function walkLock(){try{if(navigator.wakeLock&&WALK&&WALK.on)wakeLock=await navigator.wakeLock.request('screen')}catch(_){}}
+function walkBegin(){
+  walkWatch=navigator.geolocation.watchPosition(walkPos,walkErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});walkLock();
+}
+function walkStart(){
+  if(!navigator.geolocation){toast('Deze telefoon of browser kan geen locatie meten. Vul de km zelf in.');return}
+  if(WALK)return;WALK={on:true,km:0,last:null,date:today(),acc:null,gap:false};walkSave();walkBegin();renderMain();
+}
+function walkStop(discard){
+  if(walkWatch!=null){navigator.geolocation.clearWatch(walkWatch);walkWatch=null}
+  try{if(wakeLock){wakeLock.release();wakeLock=null}}catch(_){}
+  const w=WALK;WALK=null;walkSave();if(!w){renderMain();return}
+  if(!discard&&w.km>0){const q=S.quests[w.date]||{};const before=levelInfo(totalXP()).L;
+    setQuest(w.date,{km:Math.round(((+q.km||0)+w.km)*100)/100});const after=levelInfo(totalXP()).L;
+    toast(after>before?`Level up! Je bent nu level ${after}`:`${nf(w.km,2)} km opgeslagen`)}
+  else{renderMain();if(!discard)toast('Geen afstand gemeten')}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&WALK)walkLock()});
+// hervat een wandeling na herladen (de pauze telt niet mee)
+function walkResume(){
+  try{const j=JSON.parse(localStorage.getItem(walkKey())||'null');
+    if(j&&j.on&&j.date===today()&&!WALK&&navigator.geolocation){WALK={...j,last:null,gap:true};walkBegin()}
+    else if(j&&!WALK)localStorage.removeItem(walkKey())}catch(_){}
+}
+
 // ---------- toast ----------
 let tt;
 function toast(html,undo){const t=$('toast');clearTimeout(tt);t.innerHTML=`<span>${html}</span>${undo?'<button id="undo">Ongedaan maken</button>':''}`;t.hidden=false;
@@ -1645,6 +1714,11 @@ M.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;c
   else if(d.q){if(qDate>today())return;const k=d.q;const q=S.quests[qDate]||{};const before=levelInfo(totalXP()).L;
     if(k==='water')setQuest(qDate,{water:(q.water||0)>=2000?0:2000});else setQuest(qDate,{[k]:!q[k]});
     const after=levelInfo(totalXP()).L;if(after>before)toast(`Level up! Je bent nu level ${after}`)}
+  else if(d.wstart){walkStart()}
+  else if(d.wstop){walkStop()}
+  else if(d.wadd){const v=parseNum($('wIn').value);if(!(v>0&&v<=100)){toast('Vul een aantal km in (bijv. 6,3)');return}
+    const q=S.quests[qDate]||{};const before=levelInfo(totalXP()).L;setQuest(qDate,{km:Math.round(((+q.km||0)+v)*100)/100});const after=levelInfo(totalXP()).L;if(after>before)toast(`Level up! Je bent nu level ${after}`)}
+  else if(d.wreset){setQuest(qDate,{km:0})}
   else if(d.w){if(qDate>today())return;const q=S.quests[qDate]||{};const before=levelInfo(totalXP()).L;setQuest(qDate,{water:Math.max(0,Math.min(6000,(q.water||0)+Number(d.w)))});
     const after=levelInfo(totalXP()).L;if(after>before)toast(`Level up! Je bent nu level ${after}`)}
   else if(d.open)openSession(d.open);
@@ -1892,7 +1966,7 @@ $('aIn').onclick=()=>authDo('in');$('aNew').onclick=()=>authDo('new');
 $('aPw').addEventListener('keydown',e=>{if(e.key==='Enter')authDo('in')});
 $('aReset').onclick=async()=>{const mail=$('aMail').value.trim();if(!auth)return;if(!mail){aErr('Vul eerst je e-mailadres in.');return}
   try{await auth.sendPasswordResetEmail(mail);aErr('Als dit adres een account heeft, is er een e-mail verstuurd om je wachtwoord te herstellen.',true)}catch(e){aErr(authErr(e&&e.code))}};
-function endSession(){unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[];S=blank();PUB=[];IMGS={};ready=false;mode='pending';uid=null;db=null;U=null;ASSETS=null;pubSynced=pubKnown=dataFinal=false;setStatus('');renderMain(true)}
+function endSession(){if(WALK)walkStop(true);unsubs.forEach(f=>{try{f()}catch(_){}});unsubs=[];S=blank();PUB=[];IMGS={};ready=false;mode='pending';uid=null;db=null;U=null;ASSETS=null;pubSynced=pubKnown=dataFinal=false;setStatus('');renderMain(true)}
 function startSession(user){
   showAuth(false);
   if(uid===user.uid&&mode==='db')return;
@@ -1903,7 +1977,7 @@ function startSession(user){
   ASSETS={async upload(blob){const id=uidGen();const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(blob)});
     if(String(data).length>900000)throw {code:'too_big'};IMGS[id]=data;put('i-'+id,{data});return {id}},
     async delete(id){delete IMGS[id];delDoc('i-'+id)}};
-  assetsKnown=true;renderMain();
+  assetsKnown=true;renderMain();setTimeout(walkResume,800);
   let final=false,planned=false;
   const timer=setTimeout(()=>{if(!final){ready=true;setStatus('Je opgeslagen gegevens zijn nog niet bereikbaar. Wat je nu invoert wordt bewaard zodra de verbinding er is.',true);renderMain()}},10000);
   unsubs.push(db.collection('data/users/'+uid).onSnapshot(snap=>{
