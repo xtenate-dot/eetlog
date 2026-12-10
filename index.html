@@ -703,7 +703,16 @@ function setStatus(m,err){statusMsg=m;statusErr=!!err;const s=$('status');s.hidd
 
 // ---------- producten ----------
 function normFood(f){return {...f,c:f.c||0,f:f.f||0,l:!!f.l,units:Array.isArray(f.units)?f.units:(f.unit&&f.unitG?[{n:f.unit,g:f.unitG}]:[])}}
-function allFoods(){const own=S.foods.map(normFood);const ids=new Set(own.map(f=>f.id));return [...own,...PUB.filter(f=>!ids.has(f.id)).map(normFood),...BUILTIN]}
+let NEVO=[],nevoTried=false;
+async function loadNevo(){
+  if(nevoTried)return;nevoTried=true;
+  try{const r=await fetch('nevo.json');if(!r.ok)throw 0;const j=await r.json();
+    NEVO=(j.items||[]).map(x=>({id:'nevo-'+x[0],name:x[1],kcal:x[2],p:x[3],c:x[4],f:x[5],...(x[6]!=null?{s:x[6]}:{}),l:!!x[7],units:[],cat:x[8],alias:(x[9]||'')+' '+x[8],src:'nevo'}));
+    if(!$('sheet').hidden&&sheetMode==='tabs'&&sheetTab==='search'&&$('sq'))renderSearch($('sq').value)}
+  catch(_){nevoTried=false}
+}
+const NEVO_TXT='Gebaseerd op gegevens van NEVO online versie 2025/9.0, RIVM, Bilthoven en andere gegevensbronnen.';
+function allFoods(){const own=S.foods.map(normFood);const ids=new Set(own.map(f=>f.id));return [...own,...PUB.filter(f=>!ids.has(f.id)).map(normFood),...BUILTIN,...NEVO]}
 // Eigen producten staan ook in een gedeelde lijst (pubfoods/<jouw id>), zodat iedereen ze kan zoeken. Alles wat je logt blijft privé.
 function desiredItems(){if(S.profile&&S.profile.noShare)return [];return S.foods.map(f=>({id:f.id,name:f.name,kcal:f.kcal,p:f.p,c:f.c||0,f:f.f||0,...(f.s!=null?{s:f.s}:{}),l:!!f.l,units:Array.isArray(f.units)?f.units:[],bc:f.bc||null}))}
 let pubBusy=false,pubQ=null;
@@ -1199,6 +1208,7 @@ function accountHtml(){
    +'<p class="small">Wat wel gedeeld wordt: de producten die je zelf toevoegt, met alleen naam en voedingswaarden. Zo hoeft een etiket maar één keer ingevoerd te worden. '+(n?`Nu zijn er ${n} ${n===1?'product':'producten'} van andere gebruikers te vinden bij Zoeken.`:'Er zijn nog geen producten van anderen.')+'</p>'
    +`<label class="check"><input type="checkbox" id="aShare"${share?' checked':''}> Mijn eigen producten delen</label>`;
   if(owner)h+='<div class="note"><b>Iemand uitnodigen</b><br>Stuur de link van de app. Diegene maakt zelf een account en begint met een lege app. Jouw gewicht, doelen en logboek ziet hij niet.</div>';
+  h+=`<p class="hint">${NEVO_TXT}</p>`;
   h+='<div class="btns"><button class="btn ghost" id="aExp">Back-up downloaden</button><button class="btn ghost" id="aImp">Back-up terugzetten</button><button class="btn ghost" id="aOut">Uitloggen</button></div>';
   return h;
 }
@@ -1294,7 +1304,7 @@ function recents(){
   return out;
 }
 function unitLabel(f){const u=f.units[0];return u?`${u.n} ≈ ${nf(u.g)} ${baseU(f)} · ${nf(f.kcal*u.g/100)} kcal`:`${nf(f.kcal)} kcal · ${nf(f.p,f.p%1?1:0)} g eiwit per 100 ${baseU(f)}`}
-function frow(f,g){return `<button data-food="${f.id}"${g?` data-g="${g}"`:''}><span class="nm">${esc(f.name)}</span><span class="m">${g?`laatst ${nf(g)} ${baseU(f)} · ${nf(f.kcal*g/100)} kcal`:unitLabel(f)}</span></button>`}
+function frow(f,g){return `<button data-food="${f.id}"${g?` data-g="${g}"`:''}><span class="nm">${esc(f.name)}</span><span class="m">${g?`laatst ${nf(g)} ${baseU(f)} · ${nf(f.kcal*g/100)} kcal`:unitLabel(f)}${f.src==='nevo'?' · NEVO':''}</span></button>`}
 function mrow(m){const s=sumParts(mealParts(m));return `<button data-${m.recipe?'recipe':'meal'}="${m.id}"><span class="nm"><span class="star">★</span> ${esc(m.name)}</span><span class="m">${nf(s.kcal)} kcal · ${nf(s.p)} g eiwit</span></button>`}
 function renderSearch(q){
   const p=$('pSearch');
@@ -1313,7 +1323,11 @@ function renderSearch(q){
     let terms=nq.split(/\s+/);const hit=n=>terms.every(t=>norm(n).includes(t));
     let ms=[...S.meals,...RECIPES].filter(m=>hit(m.name)),fs=allFoods().filter(f=>hit(f.name+' '+(f.alias||'')));
     if(!ms.length&&!fs.length&&terms.some(t=>t.length>=5)){terms=terms.map(t=>t.length>=5?t.slice(0,4):t);ms=[...S.meals,...RECIPES].filter(m=>hit(m.name));fs=allFoods().filter(f=>hit(f.name+' '+(f.alias||'')))}
+    const t0=terms[0]||'';fs=fs.map((f,i)=>({f,i,k:(f.src==='nevo'?2:0)+(norm(f.name).startsWith(t0)?0:1)})).sort((a,b)=>a.k-b.k||a.i-b.i).map(x=>x.f);
+    const tot=fs.length;fs=fs.slice(0,40);
     h+=ms.map(mrow).join('')+fs.map(f=>frow(f)).join('');
+    if(tot>40)h+=`<div class="empty">Nog ${tot-40} resultaten. Typ er een woord bij om te verfijnen.</div>`;
+    if(fs.some(f=>f.src==='nevo'))h+=`<p class="hint">${NEVO_TXT}</p>`;
     if(nq.length>=2)h+=`<button class="addrow" id="sOnline" data-q="${esc(q.trim())}">🌐 Zoek "${esc(q.trim())}" ook online (Open Food Facts, Nederland)</button>`;
     if(!ms.length&&!fs.length)h+=`<div class="empty">Niet gevonden. Probeer het tabblad "Typen". Of voeg het toe via "Handmatig" met de waarden van het etiket.</div>`;
   }
@@ -1445,8 +1459,14 @@ function parseOne(seg){
     if(toks[i]&&toks[i].toLowerCase()==='x')i++;
     if(p.word==='een'||p.word==='één'){const nx=toks[i]&&norm(toks[i]);if(nx==='half'||nx==='halve'){qty=.5;i++}}}}
   if(qty!=null&&!bu&&!cu&&toks[i]){const w=norm(toks[i]);if(w in BASEU){bu=w;i++}else if(w in CNTU){cu=w;i++}}
+  let end=toks.length;
+  if(qty==null&&toks.length>=2){ // aantal achteraan: "kipfilet 150 gram", "kwark 250g"
+    const l1=parseQtyTok(toks[toks.length-1]);const w=norm(toks[toks.length-1]);
+    if(l1&&l1.u&&!l1.word){qty=l1.n;if(l1.u in BASEU)bu=l1.u;else cu=l1.u;end=toks.length-1}
+    else if(toks.length>=3&&(w in BASEU||w in CNTU)){const l2=parseQtyTok(toks[toks.length-2]);if(l2&&!l2.u&&!l2.word){qty=l2.n;if(w in BASEU)bu=w;else cu=w;end=toks.length-2}}
+  }
   if(cu&&!(cu in CNTU)&&!(cu==='el'||cu==='tl'))cu=null;
-  const name=toks.slice(i).filter(t=>!FILL.has(norm(t))).join(' ');
+  const name=toks.slice(i,end).filter(t=>!FILL.has(norm(t))).join(' ');
   return {raw:seg.trim(),qty,bu,cu,name,half:qty===.5&&(()=>{const w=norm(toks[0]||'');return w==='half'||w==='halve'||w==='een'})()};
 }
 function localParse(txt){
@@ -1459,7 +1479,8 @@ function localParse(txt){
     const o=parseOne(seg);
     if(!o.name){bad.push('"'+o.raw+'": geen product herkend');continue}
     const pre=o.cu?(CNTU[o.cu]||(o.cu==='el'?['eetlepel']:o.cu==='tl'?['theelepel']:[])):[];
-    const cands=matchFoods(o.name,pre);
+    let cands=matchFoods(o.name,pre);
+    if(o.qty>0&&!o.bu){const w=cands.filter(f=>f.units.length);if(w.length)cands=w}
     let food=cands[0]||null,g=null,how='';
     if(!food){
       if(o.bu&&o.qty>0){g=o.qty*BASEU[o.bu];food={id:null,name:o.name.charAt(0).toUpperCase()+o.name.slice(1),kcal:0,p:0,c:0,f:0,units:[],needVals:true};parts.push(makePart(food,g));notes.push(o.name+' staat niet in de lijst: vul de waarden van het etiket zelf in.');}
@@ -2068,6 +2089,7 @@ async function importData(file){
   catch(e){toast('Dit bestand is geen geldige CutQuest-back-up')}
 }
 async function boot(){
+  loadNevo();
   renderMain();assetsKnown=true;
   if(!window.firebase||!CFG.firebase||!CFG.firebase.apiKey||/^PLAK/i.test(CFG.firebase.apiKey)){showAuth(true);aErr('De app is nog niet gekoppeld aan Firebase. Vul config.js in zoals in de handleiding staat.');return}
   firebase.initializeApp(CFG.firebase);auth=firebase.auth();fsdb=firebase.firestore();
