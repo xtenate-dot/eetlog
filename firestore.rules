@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Eigen gegevens: alleen de ingelogde eigenaar van die gegevens.
+    match /data/users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Gedeelde producten: iedereen die is ingelogd leest, je schrijft alleen je eigen lijst.
+    match /pubfoods/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid
+                   && request.resource.data.keys().hasOnly(['items'])
+                   && request.resource.data.items.size() <= 500;
+    }
+  }
+}
